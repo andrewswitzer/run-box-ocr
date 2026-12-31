@@ -1,0 +1,20 @@
+name: Test ocr
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install, use and remove ocr
+        shell: powershell
+        run: ./tests/test-install.ps1
