@@ -8,13 +8,13 @@ You are Claude Code. The person you are working with downloaded this folder and 
 
 `ocr`, a command for the Windows Run box (Win+R). The person takes a screenshot, types `ocr`, and the text in the picture replaces it on the clipboard. The code is `ocr\ocr.ps1`. It sends the picture to Google's Gemini API with the person's own key, which `ocr\save-key.ps1` stores. It needs nothing beyond Windows.
 
-`install.ps1` does the setup. You run it with `-NoKey`, and then help the person get a key.
+`install.ps1` does the setup. You run it with `-NoKey`, and then help the person get a key. Don't run `Install.bat`, which is for people without Claude, or anything in `tests`, which is for a throwaway computer and would leave a made-up key behind.
 
 ## Rules
 
 - This is for Windows 10 or 11. On anything else, stop and say so.
 - Before you change anything, tell the person what you will change (the list below) and wait for their yes.
-- **Never see the key.** Don't ask for it, don't read the clipboard, don't open or print `key.txt`, and don't take a screenshot while the key is showing. The person copies it, and `save-key.ps1` moves it from the clipboard to the file without showing it. If they paste it into the chat, tell them to delete that key in AI Studio and make a new one.
+- **Never see the key.** Don't ask for it, don't read the clipboard, don't open or print `key.txt` (the one exception is the block in Step 4, which uses the key without showing it), and don't take a screenshot while the key is showing. The person copies it, and `save-key.ps1` moves it from the clipboard to the file without showing it. If they paste it into the chat, tell them to delete that key in AI Studio and make a new one.
 - The person signs in to Google, accepts Google's terms and creates the key. Don't do any of these for them, and don't turn on billing.
 - Download and install nothing without asking first.
 - Nothing here needs administrator rights. If something asks for them, stop and say so.
@@ -29,7 +29,15 @@ What setup changes, and nothing else:
 
 ## Step 1: Tell the person where their screenshots go
 
-Do this before anything else, because it may change their mind. Say, in your own words:
+First look, without changing anything, whether this PC already has an `ocr` command:
+
+```powershell
+(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\ocr.exe' -ErrorAction SilentlyContinue).'(default)'
+```
+
+If it prints a path outside `%LOCALAPPDATA%\ocr`, tell the person what it opens, and ask whether to keep it or replace it. If they keep it, stop here.
+
+Then tell them about the screenshots, because it may change their mind. Say, in your own words:
 
 - Every picture they use `ocr` on goes to Google.
 - On a free key, Google may use the pictures to improve its products, and people there may see them. Google itself says not to send anything sensitive, confidential or personal on a free key.
@@ -51,7 +59,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File '<package>\install.ps1' 
 It should end with "ocr is set up". If it says "Nothing was changed", it also says why:
 
 - A file or folder named `ocr` in the user folder would open in place of the command. Ask the person before you rename or move it.
-- The name already points at something else. Show the person where, and ask. If they say yes, write the old value down for them, delete that one registry key, and run the installer again. To go back later, that value has to be put back by hand.
+- The name already points at something else. Show the person where, and ask. If they say yes, write the old value down for them, delete that one registry key, and run the installer again. It may stop a second time for the Hebrew-keyboard name: do the same. To go back later, that value has to be put back by hand.
 
 ## Step 3: The key
 
@@ -98,7 +106,7 @@ Tell the person, briefly:
 - what not to use it for, on the kind of key they have
 - where their limits show: https://aistudio.google.com/rate-limit
 - what you tested and what you could not test
-- how to remove it (below)
+- how to remove it (below), and to keep this downloaded folder for that
 
 ## Removing it
 
