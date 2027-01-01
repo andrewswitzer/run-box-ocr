@@ -1,10 +1,12 @@
-# ocr: a Run box command that reads your screenshot
+# ocr: read the text in a screenshot, from the keyboard
 
-Take a screenshot, type `ocr` in the Windows Run box, and the text in the picture is on your clipboard, ready to paste. It reads the text in whatever language it is in.
+Press Ctrl+Shift+Win+S, select part of the screen, and the text in it is on your clipboard, ready to paste. It reads the text in whatever language it is in.
 
-1. Take a screenshot of some text (Win+Shift+S).
-2. Press Win+R, type `ocr`, press Enter, and carry on working.
+1. Press Ctrl+Shift+Win+S. The usual Windows screenshot screen opens. Select some text, and carry on working. Esc cancels.
+2. The picture goes to Gemini by itself.
 3. A small label in the corner says "Reading...", then "Ready to paste". Press Ctrl+V.
+
+An ordinary screenshot (Win+Shift+S) still goes nowhere. To read one you already took, press Win+R, type `ocr` and press Enter.
 
 It takes about 5 to 20 seconds. Google's Gemini does the reading, so it needs a Gemini key of your own. A key is free.
 
@@ -44,15 +46,15 @@ Windows 11 has something like it built in: the Snipping Tool has a button that c
 1. On this page, press the green Code button, then Download ZIP. Right-click the zip file and choose Extract All.
 2. Open the folder that comes out and double-click `Install.bat`. If Windows shows a blue "Windows protected your PC" box, that is because the file came from the internet. You can open `install.ps1` in Notepad to see what it does, then choose More info and Run anyway.
 3. The installer opens [Google AI Studio](https://aistudio.google.com/apikey) for your key. Sign in and accept the terms. A new account may already have a key in the list; if not, press Create API key. Copy the key, go back to the installer and press Enter.
-4. Take a screenshot of some text, press Win+R, type `ocr`, and press Enter.
+4. Press Ctrl+Shift+Win+S and select some text.
 
 A new key can take about a minute to start working.
 
-The installer makes one folder, `%LOCALAPPDATA%\ocr`, and two entries in your own user's part of the Windows registry, so the Run box knows the name. It needs no administrator rights. You can delete the downloaded folder afterwards, but you need `Uninstall.bat` and `install.ps1` from it to remove `ocr`.
+The installer makes one folder, `%LOCALAPPDATA%\ocr`, two entries in your own user's part of the Windows registry, so the Run box knows the name, and a shortcut named "ocr keys" in your Startup folder. That shortcut starts a small script each time you sign in, which runs in the background and waits for Ctrl+Shift+Win+S. It needs no administrator rights. You can delete the downloaded folder afterwards, but you need `Uninstall.bat` and `install.ps1` from it to remove `ocr`.
 
-### Or have Claude Code do it
+### Or have a coding agent do it
 
-Open Claude Code and type:
+Open a coding agent that can run commands on your PC, such as Claude Code, Codex, Antigravity or Grok Build, and type:
 
 ```
 Read SETUP.md in <the path of this folder> and set it up for me.
@@ -60,7 +62,7 @@ Read SETUP.md in <the path of this folder> and set it up for me.
 
 ## About your key
 
-- Treat it like a password. Anyone who has it can use up your limit, or spend your money if billing is on. Don't paste it into a chat, not even with Claude.
+- Treat it like a password. Anyone who has it can use up your limit, or spend your money if billing is on. Don't paste it into a chat, not even with an AI.
 - `ocr` keeps it encrypted, so that only your Windows account on this computer can read it. It goes only to Google.
 - To replace it, copy the new key, then right-click `save-key.ps1` in `%LOCALAPPDATA%\ocr` and choose Run with PowerShell.
 - A free key has a limit on how much it can read in a minute and in a day. Google doesn't publish the numbers. [Your own limits](https://aistudio.google.com/rate-limit) are shown in AI Studio, and the daily one starts over at midnight Pacific time.
@@ -74,6 +76,7 @@ If the keyboard is still in Hebrew when you type the command, it works anyway. T
 
 | It says | Do this |
 | --- | --- |
+| Nothing happens when you press Ctrl+Shift+Win+S | Press Win+R, type `shell:startup`, and double-click "ocr keys". If it isn't there, another program had those keys when you installed `ocr`. Close that program and install again. |
 | There is no picture on the clipboard | Take the screenshot first. Nothing was sent. |
 | API key not valid | A new key needs about a minute. After that, copy the key again and save it as above. |
 | The key has reached its limit | Wait a minute. If it goes on, wait until tomorrow. |
@@ -88,11 +91,13 @@ If the keyboard is still in Hebrew when you type the command, it works anyway. T
 
 ## How it works
 
+`ocr-keys.ps1` asks Windows to tell it when Ctrl+Shift+Win+S is pressed. It sees no other keys you type, apart from checking for Esc while the screenshot screen is open. It opens the screenshot screen, waits for the picture, and runs `ocr`. If you close that screen without Esc, it goes on waiting for up to a minute, and a picture you copy in that time is read too.
+
 The Run box looks a typed name up in the registry, under App Paths. The name points at a shortcut that runs a small script. `ocr.ps1` sends the picture on the clipboard to Gemini and puts the answer on the clipboard. If there is Hebrew, Arabic or another right-to-left script in the text, it adds a second copy that tells Word to run those paragraphs right to left. The script explains itself in its comments.
 
 ## Removing it
 
-Double-click `Uninstall.bat`. It removes the folder, with the saved key in it, and the registry entries. Nothing else was changed. The key itself still exists at Google until you delete it in [AI Studio](https://aistudio.google.com/apikey).
+Double-click `Uninstall.bat`. It removes the folder, with the saved key in it, the registry entries and the Startup shortcut, and stops the background script. Nothing else was changed. The key itself still exists at Google until you delete it in [AI Studio](https://aistudio.google.com/apikey).
 
 ## Something wrong, or an idea?
 

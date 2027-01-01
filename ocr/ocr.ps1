@@ -4,6 +4,8 @@
 #   2. Win+R, type ocr, Enter, and carry on working
 #   3. A small label in the corner of the screen says "Reading...", then "Ready to paste". Paste it (Ctrl+V).
 #
+# Or press Ctrl+Shift+Win+S, which does steps 1 and 2 together. ocr-keys.ps1 waits for those keys.
+#
 # How the Run box finds this: the registry key
 #   HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\ocr.exe
 # points at ocr.lnk in this folder, and ocr.lnk runs this script minimized.

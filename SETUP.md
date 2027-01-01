@@ -1,14 +1,14 @@
-# Setup: ocr, a Run box command that reads a screenshot
+# Setup: ocr, which reads the text in a screenshot
 
-This file is written for Claude Code. If you are a person, read README.md instead.
+This file is written for a coding agent, such as Claude Code, Codex, Antigravity or Grok Build. If you are a person, read README.md instead.
 
-You are Claude Code. The person you are working with downloaded this folder and asked you to set it up. You have seen none of the work that made it, so everything you need is in this folder. Read this whole file, and README.md, before you start.
+You are the coding agent. The person you are working with downloaded this folder and asked you to set it up. You have seen none of the work that made it, so everything you need is in this folder. Read this whole file, and README.md, before you start.
 
 ## What you are setting up
 
-`ocr`, a command for the Windows Run box (Win+R). The person takes a screenshot, types `ocr`, and the text in the picture replaces it on the clipboard. The code is `ocr\ocr.ps1`. It sends the picture to Google's Gemini API with the person's own key, which `ocr\save-key.ps1` stores. It needs nothing beyond Windows.
+`ocr`, which reads a screenshot and puts its text on the clipboard. There are two ways to use it: Ctrl+Shift+Win+S takes a screenshot and reads it straight away, and typing `ocr` in the Windows Run box (Win+R) reads a screenshot already on the clipboard. The code is `ocr\ocr.ps1`, and `ocr\ocr-keys.ps1` waits for the keys in the background. It sends the picture to Google's Gemini API with the person's own key, which `ocr\save-key.ps1` stores. It needs nothing beyond Windows.
 
-`install.ps1` does the setup. You run it with `-NoKey`, and then help the person get a key. Don't run `Install.bat`, which is for people without Claude, or anything in `tests`, which is for a throwaway computer and would leave a made-up key behind.
+`install.ps1` does the setup. You run it with `-NoKey`, and then help the person get a key. Don't run `Install.bat`, which is for people without a coding agent, or anything in `tests`, which is for a throwaway computer and would leave a made-up key behind.
 
 ## Rules
 
@@ -20,12 +20,14 @@ You are Claude Code. The person you are working with downloaded this folder and 
 - Nothing here needs administrator rights. If something asks for them, stop and say so.
 - Change only the settings at the top of `ocr.ps1`. If the code itself needs a change to work on this PC, tell the person what and why.
 - The code blocks below are Windows PowerShell. If your shell tool is Bash, save a block to a temporary `.ps1` file, run it with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File`, and delete the file afterwards.
+- Setup writes to the person's own Windows account, outside your project folder: `%LOCALAPPDATA%`, the Startup folder and the registry. If you run in a sandbox, ask for permission to run these commands outside it. If you run inside WSL or a container, or on another computer, stop and say that setup has to run on Windows itself.
 - `<package>` stands for the full path of the folder this file is in.
 
 What setup changes, and nothing else:
 
-1. The folder `%LOCALAPPDATA%\ocr`: two scripts, a shortcut, and the person's key, encrypted.
+1. The folder `%LOCALAPPDATA%\ocr`: three scripts, a shortcut, and the person's key, encrypted.
 2. Two registry keys under `HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths` (the current user's own part of the registry): `ocr.exe`, and the name the same keys type with the keyboard in Hebrew.
+3. The shortcut "ocr keys" in the person's Startup folder. At each sign-in it starts a script with no window, which waits for Ctrl+Shift+Win+S. The installer also starts it right away.
 
 ## Step 1: Tell the person where their screenshots go
 
@@ -56,7 +58,7 @@ Then ask whether they want to go on, free or with billing, and show them the lis
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File '<package>\install.ps1' -NoKey
 ```
 
-It should end with "ocr is set up". If it says "Nothing was changed", it also says why:
+It should end with "ocr is set up". If it also says that another program already uses Ctrl+Shift+Win+S, typing `ocr` works but the keys don't. Tell the person. If they can close that program, run the installer again. If it says "Nothing was changed", it also says why:
 
 - A file or folder named `ocr` in the user folder would open in place of the command. Ask the person before you rename or move it.
 - The name already points at something else. Show the person where, and ask. If they say yes, write the old value down for them, delete that one registry key, and run the installer again. It may stop a second time for the Hebrew-keyboard name: do the same. To go back later, that value has to be put back by hand.
@@ -92,9 +94,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\ocr\s
    It should print `models/gemini-4-hydrogen`. A new key can fail for about a minute, so wait and try once more. If it still fails, see the end of this file. It shows that Google knows the key, not that the key may read pictures: only the next test shows that.
 
 2. The rest only the person can check. Ask them to:
-   - open README.md on the screen, take a screenshot of a paragraph (Win+Shift+S), press Win+R, type `ocr` and press Enter
+   - open README.md on the screen, press Ctrl+Shift+Win+S and select a paragraph
    - look for the label in the corner, "Reading..." and then "Ready to paste"
    - paste it somewhere
+   - do it once the other way: take a screenshot (Win+Shift+S), press Win+R, type `ocr` and press Enter
 
    If they use a Hebrew keyboard, have them also type the command once with the keyboard left in Hebrew.
 
@@ -102,7 +105,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\ocr\s
 
 Tell the person, briefly:
 
-- that `ocr` is set up, and the three steps to use it
+- that `ocr` is set up, and both ways to use it
 - what not to use it for, on the kind of key they have
 - where their limits show: https://aistudio.google.com/rate-limit
 - what you tested and what you could not test
@@ -114,7 +117,7 @@ Tell the person, briefly:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File '<package>\install.ps1' -Remove
 ```
 
-It deletes the two registry keys, if they still point at this copy, and the folder with the saved key. The key itself exists at Google until the person deletes it in AI Studio.
+It stops the background script, and deletes the Startup shortcut, the two registry keys, if they still point at this copy, and the folder with the saved key. The key itself exists at Google until the person deletes it in AI Studio.
 
 ## When this PC is different
 

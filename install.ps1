@@ -1,10 +1,12 @@
 # Sets up the ocr command for the Windows Run box, or removes it with -Remove.
 # Install.bat and Uninstall.bat run this. It needs no administrator rights.
 #
-# It changes two things:
-#   the folder %LOCALAPPDATA%\ocr   the two scripts, a shortcut, and your Gemini key (encrypted)
+# It changes three things:
+#   the folder %LOCALAPPDATA%\ocr   the three scripts, a shortcut, and your Gemini key (encrypted)
 #   two registry keys               the names the Run box knows it by, under
 #                                   HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths
+#   the shortcut "ocr keys"         in your Startup folder. It starts the script that waits for
+#                                   Ctrl+Shift+Win+S, and the installer starts it now too
 #
 # -NoKey sets everything up without asking for the key. Run save-key.ps1 in the folder later.
 
@@ -15,7 +17,8 @@ $ErrorActionPreference = 'Stop'
 $folder = "$env:LOCALAPPDATA\ocr"
 $lnk    = "$folder\ocr.lnk"
 $keys   = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths'
-$files  = 'ocr.ps1', 'save-key.ps1'
+$files  = 'ocr.ps1', 'save-key.ps1', 'ocr-keys.ps1'
+$keysLnk = "$([Environment]::GetFolderPath('Startup'))\ocr keys.lnk"
 # ocr, then what the o, c, r keys type with the keyboard in Hebrew
 $names  = 'ocr', (-join [char[]](0x5DD, 0x5D1, 0x5E8))
 
@@ -25,7 +28,16 @@ function Get-Target($name) {
     if (Test-Path -LiteralPath $key) { (Get-Item -LiteralPath $key).GetValue('') }
 }
 
+# Stop this copy's script that waits for the keys, if it is running
+function Stop-Keys {
+    Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe' or Name = 'conhost.exe'" |
+        Where-Object { "$($_.CommandLine)".Contains("$folder\ocr-keys.ps1") } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+
 if ($Remove) {
+    Stop-Keys
+    if (Test-Path -LiteralPath $keysLnk) { Remove-Item -LiteralPath $keysLnk }
     foreach ($name in $names) {
         # Leave a name that something else set up
         if ((Get-Target $name) -eq $lnk) { Remove-Item -LiteralPath "$keys\$name.exe" }
@@ -63,6 +75,7 @@ foreach ($name in $names) {
     }
 }
 
+Stop-Keys     # when installing again
 New-Item -ItemType Directory -Path $folder -Force | Out-Null
 foreach ($file in $files) {
     Copy-Item -LiteralPath "$PSScriptRoot\ocr\$file" -Destination "$folder\$file" -Force
@@ -79,8 +92,27 @@ $shortcut.Save()
 
 foreach ($name in $names) { New-Item -Path "$keys\$name.exe" -Value $lnk -Force | Out-Null }
 
+# The keys. conhost --headless runs the script without a window.
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$folder\ocr-keys.ps1" -Test
+$keysFree = $LASTEXITCODE -eq 0
+if ($keysFree) {
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($keysLnk)
+    $shortcut.TargetPath = "$env:SystemRoot\System32\conhost.exe"
+    $shortcut.Arguments = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$folder\ocr-keys.ps1`""
+    $shortcut.WorkingDirectory = $folder
+    $shortcut.Description = 'Ctrl+Shift+Win+S: take a screenshot and read it with ocr'
+    $shortcut.Save()
+    # Windows Explorer starts it, so that it doesn't close together with the program that ran this installer
+    Start-Process explorer.exe -ArgumentList "`"$keysLnk`""
+    $how = 'Press Ctrl+Shift+Win+S and select some text on the screen. Or take a screenshot (Win+Shift+S), press Win+R, type   ocr   and press Enter.'
+} else {
+    if (Test-Path -LiteralPath $keysLnk) { Remove-Item -LiteralPath $keysLnk }
+    'Another program already uses Ctrl+Shift+Win+S, so ocr is set up without those keys.'
+    $how = 'Take a screenshot (Win+Shift+S), press Win+R, type   ocr   and press Enter.'
+}
+
 if ($NoKey -or (Test-Path -LiteralPath "$folder\key.txt")) {
-    'ocr is set up. Take a screenshot (Win+Shift+S), press Win+R, type   ocr   and press Enter.'
+    "ocr is set up. $how"
     exit 0
 }
 
@@ -105,5 +137,5 @@ do {
 } until ($LASTEXITCODE -eq 0)
 
 ''
-'ocr is set up. Take a screenshot (Win+Shift+S), press Win+R, type   ocr   and press Enter.'
+"ocr is set up. $how"
 'If it says the key is not valid, wait a minute: a new key takes a moment to start working.'

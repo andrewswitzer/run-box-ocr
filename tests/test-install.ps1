@@ -6,6 +6,7 @@ $ErrorActionPreference = 'Stop'
 $package = Split-Path $PSScriptRoot
 $folder  = "$env:LOCALAPPDATA\ocr"
 $keys    = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths'
+$keysLnk = "$([Environment]::GetFolderPath('Startup'))\ocr keys.lnk"
 $names   = 'ocr', (-join [char[]](0x5DD, 0x5D1, 0x5E8))
 
 if ((Test-Path "$keys\ocr.exe") -or (Test-Path $folder)) { throw 'ocr is already set up here, so the test would change it.' }
@@ -23,6 +24,7 @@ function Install([switch]$Remove) {
     $script:code = $LASTEXITCODE
 }
 function Save-Key { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$folder\save-key.ps1" | Out-Host; $script:code = $LASTEXITCODE }
+function Get-KeysScript { @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object { "$($_.CommandLine)".Contains("$folder\ocr-keys.ps1") }) }
 function Count-Names { @($names | Where-Object { Test-Path -LiteralPath "$keys\$_.exe" }).Count }
 
 # Something else owns one of the names: change nothing
@@ -38,9 +40,15 @@ Check 'stops when the user folder has an ocr' ($code -eq 1 -and (Count-Names) -e
 Remove-Item "$env:USERPROFILE\ocr"
 
 Install
-Check 'installs' ($code -eq 0 -and (Count-Names) -eq 2)
+Check 'installs' ($code -eq 0 -and (Count-Names) -eq 2 -and (Test-Path $keysLnk))
+foreach ($i in 1..20) { if (Get-KeysScript) { break }; Start-Sleep -Milliseconds 500 }
+Check 'the script for the keys runs after the installer has closed' (@(Get-KeysScript).Count -eq 1)
 Install
 Check 'installs again over itself' ($code -eq 0 -and (Count-Names) -eq 2)
+Start-Sleep 6
+Check 'the script for the keys runs once' (@(Get-KeysScript).Count -eq 1)
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$folder\ocr-keys.ps1" -Test
+Check 'it has the keys' ($LASTEXITCODE -eq 1)
 
 # The key
 Set-Clipboard 'not a key'
@@ -67,7 +75,7 @@ $google = Start-Job -ArgumentList $hebrew, $arabic, $sent {
     $listener = New-Object Net.HttpListener
     $listener.Prefixes.Add('http://localhost:8765/')
     $listener.Start()
-    foreach ($i in 1..4) {     # one for each name, one cut off, one slow; then it ends by itself
+    foreach ($i in 1..5) {     # one for each name, one cut off, one slow, one from the keys; then it ends by itself
         $context = $listener.GetContext()
         $body = (New-Object IO.StreamReader $context.Request.InputStream).ReadToEnd()
         @{ path = $context.Request.Url.AbsolutePath; key = $context.Request.Headers['x-goog-api-key']; body = $body } |
@@ -115,6 +123,13 @@ public class Win {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern bool OpenClipboard(IntPtr window);
     [DllImport("user32.dll")] public static extern bool CloseClipboard();
+    [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    public static void Press(params byte[] keys) {
+        foreach (byte key in keys) keybd_event(key, 0, 0, UIntPtr.Zero);
+        System.Threading.Thread.Sleep(100);
+        Array.Reverse(keys);
+        foreach (byte key in keys) keybd_event(key, 0, 2, UIntPtr.Zero);
+    }
 }
 '@
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -150,8 +165,42 @@ foreach ($i in 1..60) {
 Check 'says when the clipboard is held, not that it is ready' ($box -ne [IntPtr]::Zero)
 [void][Win]::PostMessage($box, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)     # close the message
 
+Start-Sleep 3
+
+# The keys, really pressed. A stand-in plays the screenshot screen: it only writes down that it was opened.
+Get-KeysScript | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+$opened = "$env:TEMP\ocr-opened.txt"
+$screen = "$env:TEMP\ocr-screen.cmd"
+Set-Content $screen "@echo opened> `"$opened`"" -Encoding ASCII
+$script = Get-Content "$folder\ocr-keys.ps1" -Raw
+$changed = $script -replace '(?m)^\$capture = .*$', "`$capture = '$screen'"
+Check 'the screenshot screen is a setting' ($changed -ne $script)
+Set-Content "$folder\ocr-keys.ps1" $changed -Encoding ASCII
+Start-Process explorer.exe -ArgumentList "`"$keysLnk`""
+Start-Sleep 6
+
+function Press-Keys {
+    Remove-Item $opened, $sent -ErrorAction SilentlyContinue
+    [Win]::Press(0x11, 0x10, 0x5B, 0x53)     # Ctrl, Shift, Win, S
+    foreach ($i in 1..40) { if (Test-Path $opened) { break }; Start-Sleep -Milliseconds 250 }
+    Start-Sleep 1
+}
+Press-Keys
+Check 'the keys open the screenshot screen' (Test-Path $opened)
+[Win]::Press(0x1B)     # Esc
+Start-Sleep 1
+$clipboard::SetImage((New-Object Drawing.Bitmap 200, 80))
+Start-Sleep 5
+Check 'Esc cancels, and nothing is sent' (-not (Test-Path $sent))
+
+Press-Keys
+$clipboard::SetImage((New-Object Drawing.Bitmap 200, 80))
+foreach ($i in 1..60) { if ($clipboard::ContainsText()) { break }; Start-Sleep -Milliseconds 500 }
+Check 'the keys put the text on the clipboard' ($clipboard::GetText() -eq "$hebrew`r`n$arabic`r`nthird line 123")
+Start-Sleep 4
+
 foreach ($name in $names) { Remove-Item -LiteralPath "$allUsers\$name.exe" }
 Check 'nothing more was sent than one picture each time' ((Wait-Job $google -Timeout 10).State -eq 'Completed')
 
 Install -Remove
-Check 'removes everything' ($code -eq 0 -and (Count-Names) -eq 0 -and -not (Test-Path $folder))
+Check 'removes everything' ($code -eq 0 -and (Count-Names) -eq 0 -and -not (Test-Path $folder) -and -not (Test-Path $keysLnk) -and -not (Get-KeysScript))
